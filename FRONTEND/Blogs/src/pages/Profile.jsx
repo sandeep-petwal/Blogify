@@ -3,6 +3,7 @@ import { BlogContext } from '../context/BlogContext';
 import { RiLockPasswordFill } from "react-icons/ri";
 import { FaEdit } from 'react-icons/fa';
 import { FaCheck } from "react-icons/fa";
+import { LuFileWarning } from "react-icons/lu";
 import { Link } from 'react-router-dom';
 import { FaUserPlus } from "react-icons/fa6";
 import { HiOutlineLogin } from "react-icons/hi";
@@ -132,6 +133,9 @@ function Profile() {
     const profile_image_url = user.profile_picture ? `${baseUrl}/${user.profile_picture}` : `./avatar.png`;
 
     const [previewUrl, setPreviewUrl] = useState("");
+    const [fileDetails, setFileDetails] = useState({});
+    const [fileErrorMsg, setFileErrorMsg] = useState("");
+
 
     useEffect(() => {
         setPreviewUrl(user.profile_picture ? `${baseUrl}/${user.profile_picture}` : `./avatar.png`)
@@ -143,7 +147,7 @@ function Profile() {
         console.log("Editing the profile ! " + name + " " + email + " " + bio);
 
         if (name === user.name && email === user.email && bio === user.bio && file == null) {
-            return toast.error("Fields cannot be the same !");
+            return toast.error("Fields should not be the same !");
         }
 
         try {
@@ -155,7 +159,10 @@ function Profile() {
 
             // Create a FormData object to hold the file data and other fields
             const formData = new FormData();
-            formData.append('profile_pic', file); // Append the file to FormData
+            // add image if it is a valid file
+            if (file && !(file.size > 1000000) && file.type.startsWith('image/')) {
+                formData.append('profile_pic', file); // Append the file to FormData
+            }
             formData.append('name', name);
             formData.append('email', email);
             formData.append('bio', bio);
@@ -189,11 +196,35 @@ function Profile() {
 
     const handleFileChange = (e) => {
         const selectedFile = e.target.files[0]; //  first file
+        setFile(selectedFile);
         if (selectedFile) {
-            setFile(selectedFile);
+            setFileDetails({
+                name: selectedFile.name,
+                size: selectedFile.size,
+                type: selectedFile.type,
+            });
 
+            if (selectedFile.size > 1000000 || !selectedFile.type.startsWith('image/')) {
+                setFile(null);
+                setFileErrorMsg("File size must me less then 1Mb and should be an image !")
+                return toast.error("Please select a valid file !");
+            }
             const objectUrl = URL.createObjectURL(selectedFile);
+
+            const img = new Image();
+            img.src = objectUrl;
+            img.onload = () => {
+                const { width, height } = img;
+                console.log(`Image dimensions: ${width}x${height}`);
+                if (width !== height) {
+                    setFileErrorMsg("Image does not have a 1:1 aspect ratio");
+                    return
+                }
+            };
+
+            setFileErrorMsg("");
             setPreviewUrl(objectUrl);
+
         }
     };
 
@@ -238,6 +269,18 @@ function Profile() {
                                             type="file"
                                             className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100"
                                         />
+
+                                        {file &&
+                                            <div className='mt-2 text-center'>
+                                                <p>{(fileDetails.size / 1024 / 1024).toFixed(2)} Mb
+                                                    <span> ({fileDetails.type})</span></p>
+                                                {/* {fileDetails.size > 1000000 && <p className='text-center text-yellow-400'>Max Size : 1Mb</p>}
+                                                {!fileDetails.type.startsWith('image/') && <p className='text-center text-yellow-400'>Only images are allowed !</p>} */}
+                                            </div>
+                                        }
+                                        <p className='text-center text-yellow-400 mt-3 font-bold flex justify-center items-center flex-col' >
+                                            {fileErrorMsg.trim() !== "" && <LuFileWarning size={50} />}
+                                            {fileErrorMsg}</p>
                                     </label>
                                 </div>
 
